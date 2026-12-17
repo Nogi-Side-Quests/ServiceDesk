@@ -404,8 +404,10 @@ function slaDue(t) {
 }
 function isOpen(t) { return !CLOSED[t.status]; }
 function slaBreached(t) { if (!isOpen(t)) return false; var d = slaDue(t); return d && Date.now() > d.getTime(); }
-function followOverdue(t) { return isOpen(t) && t.follow && t.follow < todayStr(); }
-function followToday(t) { return isOpen(t) && t.follow && t.follow === todayStr(); }
+function nowStr() { var n = new Date(); return todayStr() + ' ' + pad(n.getHours()) + ':' + pad(n.getMinutes()); }
+function followOverdue(t) { var f = t.follow; return !!(isOpen(t) && f && (f.length > 10 ? f < nowStr() : f < todayStr())); }
+function followToday(t) { return !!(isOpen(t) && t.follow && t.follow.slice(0, 10) === todayStr() && !followOverdue(t)); }
+function fmtF(s) { return s ? fmtD(s) + (s.length > 10 ? ' ' + s.slice(11, 16) : '') : ''; }
 
 /* ---------- CMDB sync (fill-empty only, never overwrites what you edited in the CMDB) ---------- */
 function findCust(f) {
@@ -725,6 +727,16 @@ function mkInput(sc, value) {
     if (sc.mono) el.className = 'mono';
   } else if (sc.t === 'date') {
     el = h('input', { type: 'date' });
+  } else if (sc.t === 'dt24') {
+    /* date + 24h time (HH:MM), stored as "YYYY-MM-DD" or "YYYY-MM-DD HH:MM" */
+    var dIn = h('input', { type: 'date' }), tIn = h('input', { type: 'text', class: 'ltr', inputmode: 'numeric', maxlength: '5', placeholder: 'HH:MM' });
+    tIn.addEventListener('input', function () { var v = tIn.value.replace(/\D/g, '').slice(0, 4); tIn.value = v.length > 2 ? v.slice(0, 2) + ':' + v.slice(2) : v; });
+    tIn.addEventListener('blur', function () { var d = tIn.value.replace(/\D/g, ''); if (!d) { tIn.value = ''; return; } var hh = d.length <= 2 ? d : d.length === 3 ? d.slice(0, 1) : d.slice(0, 2), mm = d.length <= 2 ? '0' : d.slice(-2); tIn.value = pad(Math.min(23, +hh)) + ':' + pad(Math.min(59, +mm)); });
+    el = h('span', { class: 'dt24' }, dIn, tIn);
+    Object.defineProperty(el, 'value', {
+      get: function () { return dIn.value ? dIn.value + (/^\d{2}:\d{2}$/.test(tIn.value) ? ' ' + tIn.value : '') : ''; },
+      set: function (v) { v = String(v || ''); dIn.value = v.slice(0, 10); var m = /[ T](\d{2}:\d{2})/.exec(v); tIn.value = m ? m[1] : ''; }
+    });
   } else {
     el = h('input', { type: 'text', dir: sc.cls === 'ltr' ? null : 'auto' });
     if (sc.cls) el.className = sc.cls;
@@ -794,7 +806,7 @@ function ticketForm(t, isNew) {
     fld('team', 'צוות', { t: 'select', o: TEAMS }),
     fld('category', 'סוג שירות', { t: 'select', o: CATEGORIES }),
     fld('assignee', 'נציג מטפל'),
-    fld('follow', 'תאריך מעקב', { t: 'date' }),
+    fld('follow', 'מועד מעקב (תאריך ושעה, 24h)', { t: 'dt24' }),
     h('label', { class: 'check' }, (F.outage = h('input', { type: 'checkbox' })), 'מרכזייה מושבתת')));
 
   /* ----- customer ----- */
@@ -999,9 +1011,9 @@ function slaPill(t) {
 }
 function followPill(t) {
   if (!isOpen(t) || !t.follow) return null;
-  if (t.follow < todayStr()) return h('span', { class: 'pill bad' }, 'מעקב באיחור ' + fmtD(t.follow));
-  if (t.follow === todayStr()) return h('span', { class: 'pill amber' }, 'מעקב היום');
-  return h('span', { class: 'pill' }, 'מעקב ' + fmtD(t.follow));
+  if (followOverdue(t)) return h('span', { class: 'pill bad' }, 'מעקב באיחור ' + fmtF(t.follow));
+  if (followToday(t)) return h('span', { class: 'pill amber' }, 'מעקב היום' + (t.follow.length > 10 ? ' ' + t.follow.slice(11, 16) : ''));
+  return h('span', { class: 'pill' }, 'מעקב ' + fmtF(t.follow));
 }
 function prioRank(p) { return { P1: 1, P2: 2, P3: 3, P4: 4 }[p] || 3; }
 
@@ -1259,7 +1271,7 @@ function viewTickets() {
       }))), h('tbody', {}, list.map(function (t) {
         var tr = h('tr', { class: 'r', onclick: function () { go('#/ticket/' + t.id); } },
           h('td', {}, t.id), h('td', {}, t.title, t.outage ? h('span', { class: 'pill bad', style: 'margin-inline-start:6px' }, 'מושבתת') : null), h('td', {}, t.company || ''), h('td', {}, pillStatus(t.status)),
-          h('td', {}, pillPri(t.priority)), h('td', {}, t.team || ''), h('td', {}, followPill(t) || (t.follow ? fmtD(t.follow) : '')), h('td', {}, fmtDT(t.updated)));
+          h('td', {}, pillPri(t.priority)), h('td', {}, t.team || ''), h('td', {}, followPill(t) || (t.follow ? fmtF(t.follow) : '')), h('td', {}, fmtDT(t.updated)));
         return tr;
       })));
       tb.appendChild(h('div', { class: 'muted', style: 'margin-bottom:6px' }, list.length + ' קריאות'));

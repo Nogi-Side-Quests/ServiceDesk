@@ -219,3 +219,7 @@
   kbd { background: var(--kbd); border-radius: 4px; padding: 0 4px; font-size: 11px; }
   .empty { color: var(--muted); padding: 18px; text-align: center; }
 
+
+  .dt24 { display: flex; gap: 6px; }
+  .dt24 input[type=date] { flex: 1 1 auto; }
+  .dt24 input[type=text] { flex: 0 0 5.5em; text-align: center; }
