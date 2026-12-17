@@ -848,9 +848,9 @@ function ticketForm(t, isNew) {
     fld('complaint', 'תלונה / בקשה', { t: 'textarea', rows: 3 }), fld('checks', 'פעולה טכנית / סיכום', { t: 'textarea', rows: 5 })));
   var outcome = card('סיכום', h('div', { class: 'grid' }, fld('outcome', 'תוצאה', { t: 'select', o: OUTCOMES }), fld('nps', 'ציון המלצה (1-7)', { t: 'select', o: ['1', '2', '3', '4', '5', '6', '7'] })));
 
-  if (isNew) root.appendChild(dumpCard);
-  [basics, cust, ids, infra, handoff, details].forEach(function (c) { root.appendChild(c); });
-  if (!isNew) root.appendChild(dumpCard);
+  root.appendChild(basics);
+  root.appendChild(dumpCard);
+  [cust, ids, infra, handoff, details].forEach(function (c) { root.appendChild(c); });
   root.appendChild(outcome);
 
   /* ----- values in / out ----- */
