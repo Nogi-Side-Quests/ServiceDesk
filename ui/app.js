@@ -1086,7 +1086,7 @@ function followPill(t) {
 function prioRank(p) { return { P1: 1, P2: 2, P3: 3, P4: 4 }[p] || 3; }
 
 var NAVS = [
-  { t: 'קריאות', items: [['#/new', 'קריאה חדשה'], ['#/tickets?f=mine', 'הקריאות שלי'], ['#/tickets?f=open', 'פתוחות'], ['#/tickets?f=overdue', 'מעקבים באיחור'], ['#/tickets?f=closed', 'נפתרו / סגורות'], ['#/tickets?f=all', 'כל הקריאות']] },
+  { t: 'קריאות', items: [['#/tickets?f=open', 'פתוחות'], ['#/tickets?f=follow', 'מעקבים'], ['#/tickets?f=closed', 'נפתר / סגור'], ['#/tickets?f=all', 'כל הקריאות']] },
   { t: 'לוח', items: [['#/board', 'לוח קריאות']] },
   { t: 'CMDB', items: [['#/cmdb/cust', 'לקוחות'], ['#/cmdb/line', 'קווים'], ['#/cmdb/dev', 'מכשירים']] },
   { t: 'כללי', items: [['#/', 'דשבורד'], ['#/settings', 'הגדרות']] }
@@ -1094,7 +1094,7 @@ var NAVS = [
 function refreshBadges() {
   var n = vals(S.ticket).filter(function (t) { return followOverdue(t); }).length;
   $$('nav.side a').forEach(function (a) {
-    if (a.getAttribute('href') !== '#/tickets?f=overdue') return;
+    if (a.getAttribute('href') !== '#/tickets?f=follow') return;
     var b = $('.badge', a); if (b) a.removeChild(b);
     if (n) a.appendChild(h('span', { class: 'badge', title: 'מעקבים באיחור' }, String(n)));
   });
@@ -1311,7 +1311,7 @@ function viewTickets() {
       sel('status', [['open', 'פתוחות'], ['all', 'הכל'], ['closed', 'נפתרו / סגורות']].concat(STATUSES.map(function (s) { return [s, s]; }))),
       sel('team', [['', 'כל הצוותים']].concat(TEAMS.map(function (x) { return [x, x]; }))),
       sel('pri', [['', 'כל העדיפויות']].concat(PRIORITIES)), q,
-      fl.special ? h('span', { class: 'pill amber' }, { overdue: 'מעקבים באיחור', today: 'מעקבים להיום', sla: 'חריגות SLA', crit: 'P1 / P2', mine: 'הקריאות שלי' }[fl.special] || fl.special) : null,
+      fl.special ? h('span', { class: 'pill amber' }, { follow: 'מעקבים', overdue: 'מעקבים באיחור', today: 'מעקבים להיום', sla: 'חריגות SLA', crit: 'P1 / P2', mine: 'הקריאות שלי' }[fl.special] || fl.special) : null,
       h('span', { class: 'sp' }), h('button', { class: 'prim', onclick: function () { go('#/new'); } }, '+ קריאה חדשה')));
     var tb = h('div'); box.appendChild(h('section', { class: 'card' }, tb));
     function drawRows() {
@@ -1323,6 +1323,7 @@ function viewTickets() {
         if (STATUSES.indexOf(fl.status) >= 0 && t.status !== fl.status) return false;
         if (fl.team && t.team !== fl.team) return false;
         if (fl.pri && t.priority !== fl.pri) return false;
+        if (fl.special === 'follow' && !(isOpen(t) && t.follow)) return false;
         if (fl.special === 'overdue' && !followOverdue(t)) return false;
         if (fl.special === 'today' && !followToday(t)) return false;
         if (fl.special === 'sla' && !slaBreached(t)) return false;
