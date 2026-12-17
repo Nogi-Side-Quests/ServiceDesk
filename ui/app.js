@@ -1123,7 +1123,7 @@ function buildShell() {
     return h('div', { class: 'grp' }, h('h5', {}, g.t), g.items.map(function (it) { return h('a', { href: it[0] }, it[1]); }));
   }));
   VIEW = h('main', { id: 'view' });
-  root.appendChild(h('div', { class: 'layout' }, side, h('div', { class: 'content' }, VIEW, h('footer', { class: 'credit' }, 'נכתב ונערך על ידי נגה אלבחרי · גרסה 5'))));
+  root.appendChild(h('div', { class: 'layout' }, side, h('div', { class: 'content' }, VIEW, h('footer', { class: 'credit' }, h('bdi', { dir: 'ltr' }, 'by Noga Elbahari · CurlyHead'), ' · גרסה 5'))));
   root.appendChild(h('div', { id: 'toast', hidden: true }));
   initSearch(gs);
   applyPalette(KV.get('palette', 'purple'));
