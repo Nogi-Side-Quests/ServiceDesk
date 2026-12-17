@@ -6,6 +6,7 @@
 | 5 | 2026-12-17 | `ui\` folder override: edit the page without rebuilding |
 | 5 | 2026-12-17 | Import accepts `events-*.jsonl` and reports unique records; status chart includes "סגור"; save errors show their reason; imported events keep their original agent |
 | 5 | 2026-12-17 | Fix: Edge-window mode no longer exits 8 s after start |
+| 5 | 2026-12-17 | Three color sets (purple, black-and-white, neutral), each with light / balanced / dark |
 | 5 | 2026-12-17 | Team setup: Cellcom purple palette and ticket form order פרטי הקריאה → INFODUMP (via `ui\`) |
 | 4 | 2026-12-16 | ServiceNow-style layout, Settings (theme + brightness, recording agent + team), per-user passwords enforced in the host, idle auto-lock |
 | 3 | 2026-12-16 | Page split into index.html / style.css / app.js; data folder path box |

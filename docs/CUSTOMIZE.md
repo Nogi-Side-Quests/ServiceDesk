@@ -5,7 +5,9 @@ On start, DeskLite looks for a `ui` folder next to the exe. Any of `index.html`,
 Always start from the **current** files in this repo's `ui/`, not from `legacy/v4`: v4's `app.js` lacks the v5 fixes.
 
 ## Colors
-All colors are CSS variables in three blocks at the top of `style.css`: `:root` (light), `:root[data-theme="mid"]` (balanced), `:root[data-theme="dark"]`.
+Settings › Appearance has two independent choices: **color set** (סגול / שחור-לבן / ניטרלי, saved as `palette`) and **display mode** (בהיר / מאוזן / כהה, saved as `theme`): 9 combinations.
+
+All colors are CSS variables at the top of `style.css`. Purple is the default: `:root` (light), `:root[data-theme="mid"]`, `:root[data-theme="dark"]`. The other sets override them: `:root[data-palette="gray"]`, `…[data-palette="gray"][data-theme="mid"]`, `…[data-theme="dark"]`, and the same for `neutral`. To add a set: copy the three gray blocks, rename the palette, add a button in `viewSettings()` (`pbtns`) and the name in `applyPalette()`.
 
 | Variable | Used for |
 | --- | --- |

@@ -1046,8 +1046,14 @@ function buildShell() {
   root.appendChild(h('div', { class: 'layout' }, side, h('div', { class: 'content' }, VIEW, h('footer', { class: 'credit' }, 'נכתב ונערך על ידי נגה אלבחרי · גרסה 5'))));
   root.appendChild(h('div', { id: 'toast', hidden: true }));
   initSearch(gs);
+  applyPalette(KV.get('palette', 'purple'));
   applyTheme(KV.get('theme', 'light'));
   applyBrightness(KV.get('bright', 100));
+}
+function applyPalette(p) {
+  if (p !== 'gray' && p !== 'neutral') p = 'purple';
+  document.documentElement.setAttribute('data-palette', p);
+  KV.set('palette', p);
 }
 function applyTheme(t) {
   if (t !== 'mid' && t !== 'dark') t = 'light';
@@ -1718,10 +1724,14 @@ function viewSettings() {
   var tbtns = h('div', { class: 'seg' }, [['light', 'בהיר'], ['mid', 'מאוזן'], ['dark', 'כהה']].map(function (x) {
     return h('button', { type: 'button', class: x[0] === themeNow ? 'on' : '', onclick: function () { applyTheme(x[0]); $$('button', tbtns).forEach(function (b) { b.className = (b.textContent === x[1]) ? 'on' : ''; }); } }, x[1]);
   }));
+  var palNow = KV.get('palette', 'purple');
+  var pbtns = h('div', { class: 'seg' }, [['purple', 'סגול'], ['gray', 'שחור-לבן'], ['neutral', 'ניטרלי']].map(function (x) {
+    return h('button', { type: 'button', class: x[0] === palNow ? 'on' : '', onclick: function () { applyPalette(x[0]); $$('button', pbtns).forEach(function (b) { b.className = (b.textContent === x[1]) ? 'on' : ''; }); } }, x[1]);
+  }));
   var bval = h('b', {}, KV.get('bright', 100) + '%');
   var brange = h('input', { type: 'range', min: '50', max: '130', step: '5', value: String(KV.get('bright', 100)), oninput: function () { bval.textContent = brange.value + '%'; applyBrightness(brange.value); } });
   VIEW.appendChild(h('section', { class: 'card' }, h('h2', {}, 'מראה'),
-    h('div', { class: 'grid' }, h('div', {}, h('div', { class: 'sub', style: 'margin-top:0' }, 'ערכת צבעים'), tbtns), h('div', {}, h('div', { class: 'sub', style: 'margin-top:0' }, 'בהירות התוכנה ', bval), brange)),
+    h('div', { class: 'grid' }, h('div', {}, h('div', { class: 'sub', style: 'margin-top:0' }, 'ערכת צבעים'), pbtns, h('div', { class: 'sub' }, 'מצב תצוגה'), tbtns), h('div', {}, h('div', { class: 'sub', style: 'margin-top:0' }, 'בהירות התוכנה ', bval), brange)),
     h('p', {}, h('button', { class: 'sec', type: 'button', onclick: function () { brange.value = '100'; bval.textContent = '100%'; applyBrightness(100); } }, 'איפוס בהירות'))));
 
   /* profile + SLA */
