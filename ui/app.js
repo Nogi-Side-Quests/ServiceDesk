@@ -745,6 +745,17 @@ function mkInput(sc, value) {
   if (value != null && value !== '') el.value = value;
   return el;
 }
+/* "+" button with a dropdown of add actions, for a card's title line */
+function addMenu(items) {
+  var list = h('div', { class: 'addmenu-list', hidden: true, role: 'menu' });
+  var btn = h('button', { type: 'button', class: 'addbtn', title: 'הוספה', 'aria-haspopup': 'menu', onclick: function (e) { e.stopPropagation(); list.hidden = !list.hidden; } }, '+');
+  items.forEach(function (it) {
+    list.appendChild(h('button', { type: 'button', role: 'menuitem', onclick: function (e) { e.stopPropagation(); list.hidden = true; it[1](); } }, it[0]));
+  });
+  document.addEventListener('click', function () { list.hidden = true; });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') list.hidden = true; });
+  return h('span', { class: 'addmenu' }, btn, list);
+}
 function labelOf(sc, el) { return h('label', { class: 'f' + (sc.full ? ' full' : '') }, sc.l, el); }
 
 /* repeater: rows of small grids, used for lines, devices, extra callers, authorized contacts */
@@ -759,10 +770,10 @@ function repeater(title, addLabel, schema, onChange) {
       grid.appendChild(labelOf(sc, el));
     });
     r.el = h('div', { class: 'rowbox' }, h('button', { type: 'button', class: 'rm', onclick: function () {
-      rows.splice(rows.indexOf(r), 1); list.removeChild(r.el); markDirty(); if (onChange) onChange();
+      rows.splice(rows.indexOf(r), 1); list.removeChild(r.el); markDirty(); sync();
     } }, 'הסר'), grid);
     rows.push(r); list.appendChild(r.el);
-    if (onChange) onChange();
+    sync();
     return r;
   }
   function get() {
@@ -772,9 +783,12 @@ function repeater(title, addLabel, schema, onChange) {
       return any ? o : null;
     }).filter(Boolean);
   }
-  function set(items) { rows.slice().forEach(function (r) { list.removeChild(r.el); }); rows = []; (items || []).forEach(add); }
+  function set(items) { rows.slice().forEach(function (r) { list.removeChild(r.el); }); rows = []; (items || []).forEach(add); sync(); }
+  /* group = sub-heading + rows, shown only when there is at least one row */
+  var group = h('div', { class: 'rgroup', hidden: true }, h('div', { class: 'sub' }, title), box);
+  function sync() { group.hidden = !rows.length; if (onChange) onChange(); }
   box.appendChild(list);
-  return { el: box, add: add, get: get, set: set, rows: function () { return rows; }, title: title, addLabel: addLabel };
+  return { el: box, group: group, add: add, get: get, set: set, rows: function () { return rows; }, title: title, addLabel: addLabel };
 }
 
 function ticketForm(t, isNew) {
@@ -791,7 +805,11 @@ function ticketForm(t, isNew) {
     F[key] = el;
     return labelOf(sc, el);
   }
-  function card(title, body) { return h('section', { class: 'card' }, h('h2', {}, title), body); }
+  function card(title, body, menu) {
+    var head = h('h2', {}, title);
+    if (menu) head.appendChild(addMenu(menu));
+    return h('section', { class: 'card' }, head, body);
+  }
 
   /* ----- INFODUMP ----- */
   var dumpCard = card('INFODUMP', h('div', {},
@@ -814,8 +832,8 @@ function ticketForm(t, isNew) {
   R.callers = repeater('פונים נוספים', '+ פונה נוסף', [{ k: 'n', l: 'שם' }, { k: 'p', l: 'טלפון', cls: 'ltr', v: 'phone' }]);
   var cust = card('לקוח ופונה', h('div', {},
     h('div', { class: 'grid' }, fld('company', 'חברה'), fld('cid', 'מזהה חברה (ח"פ)', { cls: 'ltr', v: 'num' }), fld('caller', 'פונה'), fld('phone', 'טלפון', { cls: 'ltr', v: 'phone' })),
-    h('div', { class: 'sub' }, 'פונים נוספים'), R.callers.el, h('button', { type: 'button', class: 'chip', onclick: function () { R.callers.add(); markDirty(); } }, '+ פונה נוסף'),
-    h('div', { class: 'sub' }, 'אנשי קשר מורשים (לא בהכרח הפונה)'), R.auths.el, h('button', { type: 'button', class: 'chip', onclick: function () { R.auths.add(); markDirty(); } }, '+ איש קשר מורשה')));
+    R.callers.group, R.auths.group),
+    [['פונה נוסף', function () { R.callers.add(); markDirty(); }], ['איש קשר מורשה (לא בהכרח הפונה)', function () { R.auths.add(); markDirty(); }]]);
 
   /* ----- ids ----- */
   var ids = card('מזהי לקוח ופנייה', h('div', { class: 'grid' },
@@ -832,9 +850,9 @@ function ticketForm(t, isNew) {
     { k: 'mac', l: 'MAC / SN', cls: 'ltr', v: 'mac' }, { k: 'port', l: 'פורט', cls: 'ltr' }, { k: 'loc', l: 'מיקום' },
     { k: 'access', l: 'גישה (היכן שמור, לא הסיסמה)', full: true }]);
   var infra = card('קווים ומכשירים', h('div', {},
-    h('div', { class: 'sub', style: 'margin-top:0' }, 'קווים'), R.lines.el, h('button', { type: 'button', class: 'chip', onclick: function () { R.lines.add(); markDirty(); } }, '+ קו'),
-    h('div', { class: 'sub' }, 'מכשירים'), R.devices.el, h('button', { type: 'button', class: 'chip', onclick: function () { R.devices.add(); markDirty(); } }, '+ מכשיר'),
-    h('p', { class: 'hint' }, 'לקוח, קווים ומכשירים נשמרים אוטומטית ב-CMDB. פרטי כניסה וסיסמאות לא נשמרים כאן.')));
+    R.lines.group, R.devices.group,
+    h('p', { class: 'hint' }, 'לקוח, קווים ומכשירים נשמרים אוטומטית ב-CMDB. פרטי כניסה וסיסמאות לא נשמרים כאן.')),
+    [['קו', function () { R.lines.add(); markDirty(); }], ['מכשיר', function () { R.devices.add(); markDirty(); }]]);
 
   /* ----- handoff ----- */
   F.handoffKey = h('select', {}, h('option', { value: '' }, 'ללא העברה'), TKEYS.map(function (k) { return h('option', { value: k }, TEMPL[k].n); }));
