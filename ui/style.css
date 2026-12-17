@@ -231,3 +231,4 @@
   .addmenu-list button { text-align: start; background: none; border: 0; padding: 8px 10px; border-radius: 6px; font-weight: 600; font-size: 14px; color: var(--text); cursor: pointer; }
   .addmenu-list button:hover, .addmenu-list button:focus-visible { background: var(--hover); }
   .rgroup[hidden] { display: none; }
+  [hidden] { display: none !important; }

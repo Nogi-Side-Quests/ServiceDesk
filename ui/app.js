@@ -836,10 +836,24 @@ function ticketForm(t, isNew) {
     [['פונה נוסף', function () { R.callers.add(); markDirty(); }], ['איש קשר מורשה (לא בהכרח הפונה)', function () { R.auths.add(); markDirty(); }]]);
 
   /* ----- ids ----- */
-  var ids = card('מזהי לקוח ופנייה', h('div', { class: 'grid' },
-    fld('ban', 'BAN', { cls: 'ltr', v: 'num' }), fld('nv', 'NV', { cls: 'ltr', v: 'nospace' }), fld('psid', 'PSID', { cls: 'ltr', v: 'num' }),
-    fld('kramer', 'מספר לקוח (קרמר)', { cls: 'ltr', v: 'num' }), fld('addr', 'כתובת מלאה'), fld('pnia', 'פנייה', { cls: 'ltr', v: 'num' }),
-    fld('asm', 'אסמכתא', { cls: 'ltr', v: 'nospace' }), fld('hd', 'HD (מספר תקלה)', { cls: 'ltr', v: 'nospace' })));
+  /* identifiers: only the ones picked from "+" (or that hold a value) are shown */
+  var ID_DEFS = [['ban', 'BAN', { cls: 'ltr', v: 'num' }], ['nv', 'NV', { cls: 'ltr', v: 'nospace' }], ['psid', 'PSID', { cls: 'ltr', v: 'num' }],
+    ['kramer', 'מספר לקוח (קרמר)', { cls: 'ltr', v: 'num' }], ['addr', 'כתובת מלאה'], ['pnia', 'פנייה', { cls: 'ltr', v: 'num' }],
+    ['asm', 'אסמכתא', { cls: 'ltr', v: 'nospace' }], ['hd', 'HD (מספר תקלה)', { cls: 'ltr', v: 'nospace' }]];
+  var idGrid = h('div', { class: 'grid' }), idEmpty = h('p', { class: 'hint', style: 'margin:0' }, 'אין מזהים. הוסיפי מזהה מה-+.'), idPicked = {}, idLbl = {};
+  var VAL = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  function idShow() { var any = false; ID_DEFS.forEach(function (d) { var on = !!(idPicked[d[0]] || trim(VAL.get.call(F[d[0]]))); idLbl[d[0]].hidden = !on; if (on) any = true; }); idEmpty.hidden = any; }
+  ID_DEFS.forEach(function (d) {
+    var lbl = fld(d[0], d[1], d[2]), el = F[d[0]];
+    idLbl[d[0]] = lbl; idGrid.appendChild(lbl);
+    /* any value written by code (load, INFODUMP parser, CMDB) reveals the field */
+    Object.defineProperty(el, 'value', { get: function () { return VAL.get.call(el); }, set: function (v) { VAL.set.call(el, v); idShow(); } });
+    el.addEventListener('input', function () { idPicked[d[0]] = true; idShow(); }); /* typing keeps it open even if emptied */
+  });
+  var ids = card('מזהי לקוח ופנייה', h('div', {}, idEmpty, idGrid), ID_DEFS.map(function (d) {
+    return [d[1], function () { idPicked[d[0]] = true; idShow(); F[d[0]].focus(); }];
+  }));
+  idShow();
 
   /* ----- lines / devices ----- */
   R.lines = repeater('קווים', '+ קו', [
