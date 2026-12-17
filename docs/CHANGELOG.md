@@ -2,6 +2,7 @@
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 5 | 2026-12-17 | Review changes: follow-up date + 24h time; "+" dropdown in card titles (callers/authorized, lines/devices); identifiers card shows only picked or filled IDs; resizable table columns (saved, double-click to reset); footer credit "by Noga Elbahari · CurlyHead" |
 | 5 | 2026-12-17 | Rewritten host in Go: one exe, own WebView2 window, no DLLs, no Edge, no build on the PC. Same data and users format as v4 |
 | 5 | 2026-12-17 | `ui\` folder override: edit the page without rebuilding |
 | 5 | 2026-12-17 | Import accepts `events-*.jsonl` and reports unique records; status chart includes "סגור"; save errors show their reason; imported events keep their original agent |
