@@ -177,6 +177,15 @@
 
   table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
   table.tbl th { text-align: start; font-size: 12px; color: var(--title); background: var(--purple-soft); padding: 7px 8px; border-bottom: 2px solid var(--line); cursor: pointer; white-space: nowrap; user-select: none; }
+  .tblwrap { overflow-x: auto; }
+  table.tbl th { position: relative; }
+  table.tbl.fixed { table-layout: fixed; }
+  table.tbl.fixed th, table.tbl.fixed td { overflow: hidden; text-overflow: ellipsis; }
+  table.tbl.fixed td { white-space: nowrap; }
+  .cgrip { position: absolute; top: 0; bottom: 0; inset-inline-end: -4px; width: 9px; cursor: col-resize; z-index: 2; }
+  .cgrip::after { content: ""; position: absolute; top: 20%; bottom: 20%; left: 4px; width: 1px; background: var(--line); }
+  .cgrip:hover::after, body.colresizing .cgrip::after { background: var(--accent); width: 2px; }
+  body.colresizing { cursor: col-resize; user-select: none; }
   table.tbl td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
   table.tbl tr.r:hover { background: var(--purple-soft); cursor: pointer; }
   a.lnk { color: var(--link); text-decoration: none; font-weight: 600; }

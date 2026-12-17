@@ -746,6 +746,42 @@ function mkInput(sc, value) {
   return el;
 }
 /* "+" button with a dropdown of add actions, for a card's title line */
+/* ---------- resizable table columns: drag the edge of a header; double-click the edge to reset. Widths are saved per table. ---------- */
+function colResize(tbl, key) {
+  var ths = [].slice.call(tbl.querySelectorAll('thead th'));
+  var saved = KV.get('cw_' + key, null);
+  function apply(ws) {
+    tbl.classList.add('fixed');
+    var sum = 0;
+    ths.forEach(function (th, i) { th.style.width = ws[i] + 'px'; sum += ws[i]; });
+    tbl.style.width = sum + 'px';
+  }
+  if (saved && saved.length === ths.length) apply(saved);
+  ths.forEach(function (th, i) {
+    var g = h('span', { class: 'cgrip', title: 'גררי לשינוי רוחב. לחיצה כפולה מאפסת' });
+    g.addEventListener('click', function (e) { e.stopPropagation(); });
+    g.addEventListener('dblclick', function (e) {
+      e.stopPropagation(); KV.del('cw_' + key);
+      tbl.classList.remove('fixed'); tbl.style.width = ''; ths.forEach(function (t) { t.style.width = ''; });
+    });
+    g.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var ws = ths.map(function (t) { return t.getBoundingClientRect().width; });
+      apply(ws);
+      var x0 = e.clientX, w0 = ws[i], rtl = getComputedStyle(tbl).direction === 'rtl';
+      g.setPointerCapture(e.pointerId); document.body.classList.add('colresizing');
+      function mv(ev) { ws[i] = Math.max(40, Math.round(w0 + (rtl ? x0 - ev.clientX : ev.clientX - x0))); apply(ws); }
+      function up() {
+        g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+        document.body.classList.remove('colresizing'); KV.set('cw_' + key, ws);
+      }
+      g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+    });
+    th.appendChild(g);
+  });
+  return h('div', { class: 'tblwrap' }, tbl);
+}
+
 function addMenu(items) {
   var list = h('div', { class: 'addmenu-list', hidden: true, role: 'menu' });
   var btn = h('button', { type: 'button', class: 'addbtn', title: 'הוספה', 'aria-haspopup': 'menu', onclick: function (e) { e.stopPropagation(); list.hidden = !list.hidden; } }, '+');
@@ -1307,7 +1343,7 @@ function viewTickets() {
         return tr;
       })));
       tb.appendChild(h('div', { class: 'muted', style: 'margin-bottom:6px' }, list.length + ' קריאות'));
-      tb.appendChild(list.length ? tbl : h('div', { class: 'empty' }, 'אין קריאות להצגה'));
+      tb.appendChild(list.length ? colResize(tbl, 'tickets') : h('div', { class: 'empty' }, 'אין קריאות להצגה'));
     }
     drawRows();
   }
@@ -1538,11 +1574,11 @@ function viewKb(a, b) {
         return !qq || (k.id + ' ' + k.title + ' ' + (k.tags || '') + ' ' + (k.body || '')).toLowerCase().indexOf(qq) >= 0;
       }).sort(function (x, y) { return x.updated < y.updated ? 1 : -1; });
       if (!list.length) { tb.appendChild(h('div', { class: 'empty' }, 'אין מאמרים. לחצי "מאמר חדש".')); return; }
-      tb.appendChild(h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, ['מספר', 'כותרת', 'צוותים', 'תגיות', 'סטטוס', 'עודכן'].map(function (c) { return h('th', {}, c); }))),
+      tb.appendChild(colResize(h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, ['מספר', 'כותרת', 'צוותים', 'תגיות', 'סטטוס', 'עודכן'].map(function (c) { return h('th', {}, c); }))),
         h('tbody', {}, list.map(function (k) {
           return h('tr', { class: 'r', onclick: function () { go('#/kb/' + k.id); } }, h('td', {}, k.id), h('td', {}, k.title), h('td', {}, (k.teams || []).join(', ') || 'כללי'), h('td', {}, k.tags || ''),
             h('td', {}, h('span', { class: 'pill ' + (k.status === 'טיוטה' ? 'amber' : 'ok') }, k.status || 'מפורסם')), h('td', {}, fmtDT(k.updated)));
-        }))));
+        }))), 'kb'));
     }
     rows();
   }
@@ -1624,10 +1660,10 @@ function viewCmdb(kind, id) {
       .sort(function (a, b) { return def.title(a) < def.title(b) ? -1 : 1; });
     if (!list.length) { box.appendChild(h('section', { class: 'card' }, h('div', { class: 'empty' }, 'אין רשומות. הן נוצרות אוטומטית מקריאות, או ידנית.'))); return; }
     var heads = def.cols.map(function (c) { return def.fields.filter(function (f) { return f[0] === c; })[0][1]; });
-    box.appendChild(h('section', { class: 'card' }, h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, heads.map(function (x) { return h('th', {}, x); }), h('th', {}, 'קריאות'))),
+    box.appendChild(h('section', { class: 'card' }, colResize(h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, heads.map(function (x) { return h('th', {}, x); }), h('th', {}, 'קריאות'))),
       h('tbody', {}, list.map(function (r) {
         return h('tr', { class: 'r', onclick: function () { go('#/cmdb/' + kind + '/' + r.id); } }, def.cols.map(function (c) { return h('td', {}, cmCell(kind, r, c)); }), h('td', {}, String(ticketsFor(kind, r).length)));
-      })))));
+      }))), 'cmdb_' + kind)));
   }
   draw();
 }
