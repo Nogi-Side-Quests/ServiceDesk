@@ -404,8 +404,10 @@ function slaDue(t) {
 }
 function isOpen(t) { return !CLOSED[t.status]; }
 function slaBreached(t) { if (!isOpen(t)) return false; var d = slaDue(t); return d && Date.now() > d.getTime(); }
-function followOverdue(t) { return isOpen(t) && t.follow && t.follow < todayStr(); }
-function followToday(t) { return isOpen(t) && t.follow && t.follow === todayStr(); }
+function nowStr() { var n = new Date(); return todayStr() + ' ' + pad(n.getHours()) + ':' + pad(n.getMinutes()); }
+function followOverdue(t) { var f = t.follow; return !!(isOpen(t) && f && (f.length > 10 ? f < nowStr() : f < todayStr())); }
+function followToday(t) { return !!(isOpen(t) && t.follow && t.follow.slice(0, 10) === todayStr() && !followOverdue(t)); }
+function fmtF(s) { return s ? fmtD(s) + (s.length > 10 ? ' ' + s.slice(11, 16) : '') : ''; }
 
 /* ---------- CMDB sync (fill-empty only, never overwrites what you edited in the CMDB) ---------- */
 function findCust(f) {
@@ -725,6 +727,16 @@ function mkInput(sc, value) {
     if (sc.mono) el.className = 'mono';
   } else if (sc.t === 'date') {
     el = h('input', { type: 'date' });
+  } else if (sc.t === 'dt24') {
+    /* date + 24h time (HH:MM), stored as "YYYY-MM-DD" or "YYYY-MM-DD HH:MM" */
+    var dIn = h('input', { type: 'date' }), tIn = h('input', { type: 'text', class: 'ltr', inputmode: 'numeric', maxlength: '5', placeholder: 'HH:MM' });
+    tIn.addEventListener('input', function () { var v = tIn.value.replace(/\D/g, '').slice(0, 4); tIn.value = v.length > 2 ? v.slice(0, 2) + ':' + v.slice(2) : v; });
+    tIn.addEventListener('blur', function () { var d = tIn.value.replace(/\D/g, ''); if (!d) { tIn.value = ''; return; } var hh = d.length <= 2 ? d : d.length === 3 ? d.slice(0, 1) : d.slice(0, 2), mm = d.length <= 2 ? '0' : d.slice(-2); tIn.value = pad(Math.min(23, +hh)) + ':' + pad(Math.min(59, +mm)); });
+    el = h('span', { class: 'dt24' }, dIn, tIn);
+    Object.defineProperty(el, 'value', {
+      get: function () { return dIn.value ? dIn.value + (/^\d{2}:\d{2}$/.test(tIn.value) ? ' ' + tIn.value : '') : ''; },
+      set: function (v) { v = String(v || ''); dIn.value = v.slice(0, 10); var m = /[ T](\d{2}:\d{2})/.exec(v); tIn.value = m ? m[1] : ''; }
+    });
   } else {
     el = h('input', { type: 'text', dir: sc.cls === 'ltr' ? null : 'auto' });
     if (sc.cls) el.className = sc.cls;
@@ -732,6 +744,53 @@ function mkInput(sc, value) {
   if (sc.v) el.setAttribute('data-v', sc.v);
   if (value != null && value !== '') el.value = value;
   return el;
+}
+/* "+" button with a dropdown of add actions, for a card's title line */
+/* ---------- resizable table columns: drag the edge of a header; double-click the edge to reset. Widths are saved per table. ---------- */
+function colResize(tbl, key) {
+  var ths = [].slice.call(tbl.querySelectorAll('thead th'));
+  var saved = KV.get('cw_' + key, null);
+  function apply(ws) {
+    tbl.classList.add('fixed');
+    var sum = 0;
+    ths.forEach(function (th, i) { th.style.width = ws[i] + 'px'; sum += ws[i]; });
+    tbl.style.width = sum + 'px';
+  }
+  if (saved && saved.length === ths.length) apply(saved);
+  ths.forEach(function (th, i) {
+    var g = h('span', { class: 'cgrip', title: 'גררי לשינוי רוחב. לחיצה כפולה מאפסת' });
+    g.addEventListener('click', function (e) { e.stopPropagation(); });
+    g.addEventListener('dblclick', function (e) {
+      e.stopPropagation(); KV.del('cw_' + key);
+      tbl.classList.remove('fixed'); tbl.style.width = ''; ths.forEach(function (t) { t.style.width = ''; });
+    });
+    g.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var ws = ths.map(function (t) { return t.getBoundingClientRect().width; });
+      apply(ws);
+      var x0 = e.clientX, w0 = ws[i], rtl = getComputedStyle(tbl).direction === 'rtl';
+      g.setPointerCapture(e.pointerId); document.body.classList.add('colresizing');
+      function mv(ev) { ws[i] = Math.max(40, Math.round(w0 + (rtl ? x0 - ev.clientX : ev.clientX - x0))); apply(ws); }
+      function up() {
+        g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+        document.body.classList.remove('colresizing'); KV.set('cw_' + key, ws);
+      }
+      g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+    });
+    th.appendChild(g);
+  });
+  return h('div', { class: 'tblwrap' }, tbl);
+}
+
+function addMenu(items) {
+  var list = h('div', { class: 'addmenu-list', hidden: true, role: 'menu' });
+  var btn = h('button', { type: 'button', class: 'addbtn', title: 'הוספה', 'aria-haspopup': 'menu', onclick: function (e) { e.stopPropagation(); list.hidden = !list.hidden; } }, '+');
+  items.forEach(function (it) {
+    list.appendChild(h('button', { type: 'button', role: 'menuitem', onclick: function (e) { e.stopPropagation(); list.hidden = true; it[1](); } }, it[0]));
+  });
+  document.addEventListener('click', function () { list.hidden = true; });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') list.hidden = true; });
+  return h('span', { class: 'addmenu' }, btn, list);
 }
 function labelOf(sc, el) { return h('label', { class: 'f' + (sc.full ? ' full' : '') }, sc.l, el); }
 
@@ -747,10 +806,10 @@ function repeater(title, addLabel, schema, onChange) {
       grid.appendChild(labelOf(sc, el));
     });
     r.el = h('div', { class: 'rowbox' }, h('button', { type: 'button', class: 'rm', onclick: function () {
-      rows.splice(rows.indexOf(r), 1); list.removeChild(r.el); markDirty(); if (onChange) onChange();
+      rows.splice(rows.indexOf(r), 1); list.removeChild(r.el); markDirty(); sync();
     } }, 'הסר'), grid);
     rows.push(r); list.appendChild(r.el);
-    if (onChange) onChange();
+    sync();
     return r;
   }
   function get() {
@@ -760,9 +819,12 @@ function repeater(title, addLabel, schema, onChange) {
       return any ? o : null;
     }).filter(Boolean);
   }
-  function set(items) { rows.slice().forEach(function (r) { list.removeChild(r.el); }); rows = []; (items || []).forEach(add); }
+  function set(items) { rows.slice().forEach(function (r) { list.removeChild(r.el); }); rows = []; (items || []).forEach(add); sync(); }
+  /* group = sub-heading + rows, shown only when there is at least one row */
+  var group = h('div', { class: 'rgroup', hidden: true }, h('div', { class: 'sub' }, title), box);
+  function sync() { group.hidden = !rows.length; if (onChange) onChange(); }
   box.appendChild(list);
-  return { el: box, add: add, get: get, set: set, rows: function () { return rows; }, title: title, addLabel: addLabel };
+  return { el: box, group: group, add: add, get: get, set: set, rows: function () { return rows; }, title: title, addLabel: addLabel };
 }
 
 function ticketForm(t, isNew) {
@@ -779,7 +841,11 @@ function ticketForm(t, isNew) {
     F[key] = el;
     return labelOf(sc, el);
   }
-  function card(title, body) { return h('section', { class: 'card' }, h('h2', {}, title), body); }
+  function card(title, body, menu) {
+    var head = h('h2', {}, title);
+    if (menu) head.appendChild(addMenu(menu));
+    return h('section', { class: 'card' }, head, body);
+  }
 
   /* ----- INFODUMP ----- */
   var dumpCard = card('INFODUMP', h('div', {},
@@ -794,7 +860,7 @@ function ticketForm(t, isNew) {
     fld('team', 'צוות', { t: 'select', o: TEAMS }),
     fld('category', 'סוג שירות', { t: 'select', o: CATEGORIES }),
     fld('assignee', 'נציג מטפל'),
-    fld('follow', 'תאריך מעקב', { t: 'date' }),
+    fld('follow', 'מועד מעקב (תאריך ושעה, 24h)', { t: 'dt24' }),
     h('label', { class: 'check' }, (F.outage = h('input', { type: 'checkbox' })), 'מרכזייה מושבתת')));
 
   /* ----- customer ----- */
@@ -802,14 +868,28 @@ function ticketForm(t, isNew) {
   R.callers = repeater('פונים נוספים', '+ פונה נוסף', [{ k: 'n', l: 'שם' }, { k: 'p', l: 'טלפון', cls: 'ltr', v: 'phone' }]);
   var cust = card('לקוח ופונה', h('div', {},
     h('div', { class: 'grid' }, fld('company', 'חברה'), fld('cid', 'מזהה חברה (ח"פ)', { cls: 'ltr', v: 'num' }), fld('caller', 'פונה'), fld('phone', 'טלפון', { cls: 'ltr', v: 'phone' })),
-    h('div', { class: 'sub' }, 'פונים נוספים'), R.callers.el, h('button', { type: 'button', class: 'chip', onclick: function () { R.callers.add(); markDirty(); } }, '+ פונה נוסף'),
-    h('div', { class: 'sub' }, 'אנשי קשר מורשים (לא בהכרח הפונה)'), R.auths.el, h('button', { type: 'button', class: 'chip', onclick: function () { R.auths.add(); markDirty(); } }, '+ איש קשר מורשה')));
+    R.callers.group, R.auths.group),
+    [['פונה נוסף', function () { R.callers.add(); markDirty(); }], ['איש קשר מורשה (לא בהכרח הפונה)', function () { R.auths.add(); markDirty(); }]]);
 
   /* ----- ids ----- */
-  var ids = card('מזהי לקוח ופנייה', h('div', { class: 'grid' },
-    fld('ban', 'BAN', { cls: 'ltr', v: 'num' }), fld('nv', 'NV', { cls: 'ltr', v: 'nospace' }), fld('psid', 'PSID', { cls: 'ltr', v: 'num' }),
-    fld('kramer', 'מספר לקוח (קרמר)', { cls: 'ltr', v: 'num' }), fld('addr', 'כתובת מלאה'), fld('pnia', 'פנייה', { cls: 'ltr', v: 'num' }),
-    fld('asm', 'אסמכתא', { cls: 'ltr', v: 'nospace' }), fld('hd', 'HD (מספר תקלה)', { cls: 'ltr', v: 'nospace' })));
+  /* identifiers: only the ones picked from "+" (or that hold a value) are shown */
+  var ID_DEFS = [['ban', 'BAN', { cls: 'ltr', v: 'num' }], ['nv', 'NV', { cls: 'ltr', v: 'nospace' }], ['psid', 'PSID', { cls: 'ltr', v: 'num' }],
+    ['kramer', 'מספר לקוח (קרמר)', { cls: 'ltr', v: 'num' }], ['addr', 'כתובת מלאה'], ['pnia', 'פנייה', { cls: 'ltr', v: 'num' }],
+    ['asm', 'אסמכתא', { cls: 'ltr', v: 'nospace' }], ['hd', 'HD (מספר תקלה)', { cls: 'ltr', v: 'nospace' }]];
+  var idGrid = h('div', { class: 'grid' }), idEmpty = h('p', { class: 'hint', style: 'margin:0' }, 'אין מזהים. הוסיפי מזהה מה-+.'), idPicked = {}, idLbl = {};
+  var VAL = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  function idShow() { var any = false; ID_DEFS.forEach(function (d) { var on = !!(idPicked[d[0]] || trim(VAL.get.call(F[d[0]]))); idLbl[d[0]].hidden = !on; if (on) any = true; }); idEmpty.hidden = any; }
+  ID_DEFS.forEach(function (d) {
+    var lbl = fld(d[0], d[1], d[2]), el = F[d[0]];
+    idLbl[d[0]] = lbl; idGrid.appendChild(lbl);
+    /* any value written by code (load, INFODUMP parser, CMDB) reveals the field */
+    Object.defineProperty(el, 'value', { get: function () { return VAL.get.call(el); }, set: function (v) { VAL.set.call(el, v); idShow(); } });
+    el.addEventListener('input', function () { idPicked[d[0]] = true; idShow(); }); /* typing keeps it open even if emptied */
+  });
+  var ids = card('מזהי לקוח ופנייה', h('div', {}, idEmpty, idGrid), ID_DEFS.map(function (d) {
+    return [d[1], function () { idPicked[d[0]] = true; idShow(); F[d[0]].focus(); }];
+  }));
+  idShow();
 
   /* ----- lines / devices ----- */
   R.lines = repeater('קווים', '+ קו', [
@@ -820,9 +900,9 @@ function ticketForm(t, isNew) {
     { k: 'mac', l: 'MAC / SN', cls: 'ltr', v: 'mac' }, { k: 'port', l: 'פורט', cls: 'ltr' }, { k: 'loc', l: 'מיקום' },
     { k: 'access', l: 'גישה (היכן שמור, לא הסיסמה)', full: true }]);
   var infra = card('קווים ומכשירים', h('div', {},
-    h('div', { class: 'sub', style: 'margin-top:0' }, 'קווים'), R.lines.el, h('button', { type: 'button', class: 'chip', onclick: function () { R.lines.add(); markDirty(); } }, '+ קו'),
-    h('div', { class: 'sub' }, 'מכשירים'), R.devices.el, h('button', { type: 'button', class: 'chip', onclick: function () { R.devices.add(); markDirty(); } }, '+ מכשיר'),
-    h('p', { class: 'hint' }, 'לקוח, קווים ומכשירים נשמרים אוטומטית ב-CMDB. פרטי כניסה וסיסמאות לא נשמרים כאן.')));
+    R.lines.group, R.devices.group,
+    h('p', { class: 'hint' }, 'לקוח, קווים ומכשירים נשמרים אוטומטית ב-CMDB. פרטי כניסה וסיסמאות לא נשמרים כאן.')),
+    [['קו', function () { R.lines.add(); markDirty(); }], ['מכשיר', function () { R.devices.add(); markDirty(); }]]);
 
   /* ----- handoff ----- */
   F.handoffKey = h('select', {}, h('option', { value: '' }, 'ללא העברה'), TKEYS.map(function (k) { return h('option', { value: k }, TEMPL[k].n); }));
@@ -999,9 +1079,9 @@ function slaPill(t) {
 }
 function followPill(t) {
   if (!isOpen(t) || !t.follow) return null;
-  if (t.follow < todayStr()) return h('span', { class: 'pill bad' }, 'מעקב באיחור ' + fmtD(t.follow));
-  if (t.follow === todayStr()) return h('span', { class: 'pill amber' }, 'מעקב היום');
-  return h('span', { class: 'pill' }, 'מעקב ' + fmtD(t.follow));
+  if (followOverdue(t)) return h('span', { class: 'pill bad' }, 'מעקב באיחור ' + fmtF(t.follow));
+  if (followToday(t)) return h('span', { class: 'pill amber' }, 'מעקב היום' + (t.follow.length > 10 ? ' ' + t.follow.slice(11, 16) : ''));
+  return h('span', { class: 'pill' }, 'מעקב ' + fmtF(t.follow));
 }
 function prioRank(p) { return { P1: 1, P2: 2, P3: 3, P4: 4 }[p] || 3; }
 
@@ -1043,7 +1123,7 @@ function buildShell() {
     return h('div', { class: 'grp' }, h('h5', {}, g.t), g.items.map(function (it) { return h('a', { href: it[0] }, it[1]); }));
   }));
   VIEW = h('main', { id: 'view' });
-  root.appendChild(h('div', { class: 'layout' }, side, h('div', { class: 'content' }, VIEW, h('footer', { class: 'credit' }, 'נכתב ונערך על ידי נגה אלבחרי · גרסה 5'))));
+  root.appendChild(h('div', { class: 'layout' }, side, h('div', { class: 'content' }, VIEW, h('footer', { class: 'credit' }, h('bdi', { dir: 'ltr' }, 'by Noga Elbahari · CurlyHead'), ' · גרסה 5'))));
   root.appendChild(h('div', { id: 'toast', hidden: true }));
   initSearch(gs);
   applyPalette(KV.get('palette', 'purple'));
@@ -1259,11 +1339,11 @@ function viewTickets() {
       }))), h('tbody', {}, list.map(function (t) {
         var tr = h('tr', { class: 'r', onclick: function () { go('#/ticket/' + t.id); } },
           h('td', {}, t.id), h('td', {}, t.title, t.outage ? h('span', { class: 'pill bad', style: 'margin-inline-start:6px' }, 'מושבתת') : null), h('td', {}, t.company || ''), h('td', {}, pillStatus(t.status)),
-          h('td', {}, pillPri(t.priority)), h('td', {}, t.team || ''), h('td', {}, followPill(t) || (t.follow ? fmtD(t.follow) : '')), h('td', {}, fmtDT(t.updated)));
+          h('td', {}, pillPri(t.priority)), h('td', {}, t.team || ''), h('td', {}, followPill(t) || (t.follow ? fmtF(t.follow) : '')), h('td', {}, fmtDT(t.updated)));
         return tr;
       })));
       tb.appendChild(h('div', { class: 'muted', style: 'margin-bottom:6px' }, list.length + ' קריאות'));
-      tb.appendChild(list.length ? tbl : h('div', { class: 'empty' }, 'אין קריאות להצגה'));
+      tb.appendChild(list.length ? colResize(tbl, 'tickets') : h('div', { class: 'empty' }, 'אין קריאות להצגה'));
     }
     drawRows();
   }
@@ -1494,11 +1574,11 @@ function viewKb(a, b) {
         return !qq || (k.id + ' ' + k.title + ' ' + (k.tags || '') + ' ' + (k.body || '')).toLowerCase().indexOf(qq) >= 0;
       }).sort(function (x, y) { return x.updated < y.updated ? 1 : -1; });
       if (!list.length) { tb.appendChild(h('div', { class: 'empty' }, 'אין מאמרים. לחצי "מאמר חדש".')); return; }
-      tb.appendChild(h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, ['מספר', 'כותרת', 'צוותים', 'תגיות', 'סטטוס', 'עודכן'].map(function (c) { return h('th', {}, c); }))),
+      tb.appendChild(colResize(h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, ['מספר', 'כותרת', 'צוותים', 'תגיות', 'סטטוס', 'עודכן'].map(function (c) { return h('th', {}, c); }))),
         h('tbody', {}, list.map(function (k) {
           return h('tr', { class: 'r', onclick: function () { go('#/kb/' + k.id); } }, h('td', {}, k.id), h('td', {}, k.title), h('td', {}, (k.teams || []).join(', ') || 'כללי'), h('td', {}, k.tags || ''),
             h('td', {}, h('span', { class: 'pill ' + (k.status === 'טיוטה' ? 'amber' : 'ok') }, k.status || 'מפורסם')), h('td', {}, fmtDT(k.updated)));
-        }))));
+        }))), 'kb'));
     }
     rows();
   }
@@ -1580,10 +1660,10 @@ function viewCmdb(kind, id) {
       .sort(function (a, b) { return def.title(a) < def.title(b) ? -1 : 1; });
     if (!list.length) { box.appendChild(h('section', { class: 'card' }, h('div', { class: 'empty' }, 'אין רשומות. הן נוצרות אוטומטית מקריאות, או ידנית.'))); return; }
     var heads = def.cols.map(function (c) { return def.fields.filter(function (f) { return f[0] === c; })[0][1]; });
-    box.appendChild(h('section', { class: 'card' }, h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, heads.map(function (x) { return h('th', {}, x); }), h('th', {}, 'קריאות'))),
+    box.appendChild(h('section', { class: 'card' }, colResize(h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, heads.map(function (x) { return h('th', {}, x); }), h('th', {}, 'קריאות'))),
       h('tbody', {}, list.map(function (r) {
         return h('tr', { class: 'r', onclick: function () { go('#/cmdb/' + kind + '/' + r.id); } }, def.cols.map(function (c) { return h('td', {}, cmCell(kind, r, c)); }), h('td', {}, String(ticketsFor(kind, r).length)));
-      })))));
+      }))), 'cmdb_' + kind)));
   }
   draw();
 }

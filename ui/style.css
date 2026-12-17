@@ -177,6 +177,15 @@
 
   table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
   table.tbl th { text-align: start; font-size: 12px; color: var(--title); background: var(--purple-soft); padding: 7px 8px; border-bottom: 2px solid var(--line); cursor: pointer; white-space: nowrap; user-select: none; }
+  .tblwrap { overflow-x: auto; }
+  table.tbl th { position: relative; }
+  table.tbl.fixed { table-layout: fixed; }
+  table.tbl.fixed th, table.tbl.fixed td { overflow: hidden; text-overflow: ellipsis; }
+  table.tbl.fixed td { white-space: nowrap; }
+  .cgrip { position: absolute; top: 0; bottom: 0; inset-inline-end: -4px; width: 9px; cursor: col-resize; z-index: 2; }
+  .cgrip::after { content: ""; position: absolute; top: 20%; bottom: 20%; left: 4px; width: 1px; background: var(--line); }
+  .cgrip:hover::after, body.colresizing .cgrip::after { background: var(--accent); width: 2px; }
+  body.colresizing { cursor: col-resize; user-select: none; }
   table.tbl td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
   table.tbl tr.r:hover { background: var(--purple-soft); cursor: pointer; }
   a.lnk { color: var(--link); text-decoration: none; font-weight: 600; }
@@ -219,3 +228,16 @@
   kbd { background: var(--kbd); border-radius: 4px; padding: 0 4px; font-size: 11px; }
   .empty { color: var(--muted); padding: 18px; text-align: center; }
 
+
+  .dt24 { display: flex; gap: 6px; }
+  .dt24 input[type=date] { flex: 1 1 auto; }
+  .dt24 input[type=text] { flex: 0 0 5.5em; text-align: center; }
+  .addmenu { position: relative; margin-inline-start: auto; }
+  .addbtn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--purple-soft); color: var(--title); font-size: 20px; line-height: 1; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .addbtn:hover { background: var(--purple); color: #fff; border-color: var(--purple); }
+  .addmenu-list { position: absolute; inset-inline-end: 0; top: 36px; z-index: 30; min-width: 220px; white-space: nowrap; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px var(--shadow); padding: 6px; display: flex; flex-direction: column; }
+  .addmenu-list[hidden] { display: none; }
+  .addmenu-list button { text-align: start; background: none; border: 0; padding: 8px 10px; border-radius: 6px; font-weight: 600; font-size: 14px; color: var(--text); cursor: pointer; }
+  .addmenu-list button:hover, .addmenu-list button:focus-visible { background: var(--hover); }
+  .rgroup[hidden] { display: none; }
+  [hidden] { display: none !important; }
