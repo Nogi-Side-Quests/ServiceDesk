@@ -7,6 +7,7 @@ Current version: **5** (Go + WebView2). Version 4 (C# + Edge window) is kept und
 
 | Doc | What it covers |
 | --- | --- |
+| [Project context](docs/PROJECT.md) | Goal, terms, work-PC constraints, next steps |
 | [Architecture](docs/ARCHITECTURE.md) | How the exe, the page and the data fit together |
 | [Install and update](docs/INSTALL.md) | Getting the exe onto a work PC, first run, upgrading from v4 |
 | [Data](docs/DATA.md) | Where tickets, users and settings live; backups; moving the data folder |
